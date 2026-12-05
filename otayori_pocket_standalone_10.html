@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>おたよりポケット｜祥太朗・和花 習い事区別＆献立表対応版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root { --accent: #0d9488; --accent-bg: #f0fdfa; }
+    body.theme-school { --accent: #0284c7; --accent-bg: #f0f9ff; }
+    body.theme-kinder { --accent: #ea580c; --accent-bg: #fff7ed; }
+    body.theme-lesson { --accent: #7c3aed; --accent-bg: #f5f3ff; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #f8fafc; -webkit-tap-highlight-color: transparent; }
+    .accent-bg { background-color: var(--accent); }
+    .accent-text { color: var(--accent); }
+    .accent-border { border-color: var(--accent); }
+    .accent-soft { background-color: var(--accent-bg); }
+    .day-check:checked + span { background-color: #7c3aed; color: #ffffff; border-color: #7c3aed; }
+    .child-radio:checked + span { ring: 2px; font-weight: 700; transform: scale(1.01); }
+  </style>
+</head>
+<body class="pb-24 text-slate-800">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 pt-2.5 pb-2 shadow-sm">
+    <div class="max-w-lg mx-auto">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl accent-bg text-white flex items-center justify-center font-bold text-base shadow-sm">📂</span>
+          <div>
+            <h1 class="text-sm font-bold leading-tight">おたよりポケット</h1>
+            <p class="text-[10px] text-slate-500" id="headerSubStatus">端末内保存（高精細Gemini AI解析対応）</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openRoutineModal()" class="px-2.5 py-1.5 text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg">🎹 定期レッスン</button>
+          <button onclick="openDataModal()" class="px-2.5 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">⚙️ 設定・データ</button>
+        </div>
+      </div>
+
+      <!-- 区分切り替えタブ -->
+      <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+        <button onclick="setGroupFilter('all')" id="tab-all" class="py-1.5 rounded-lg bg-white shadow-sm accent-text transition">📋 すべて</button>
+        <button onclick="setGroupFilter('school')" id="tab-school" class="py-1.5 rounded-lg text-slate-600 transition">🏫 小学校</button>
+        <button onclick="setGroupFilter('kinder')" id="tab-kinder" class="py-1.5 rounded-lg text-slate-600 transition">📛 幼稚園</button>
+        <button onclick="setGroupFilter('lesson')" id="tab-lesson" class="py-1.5 rounded-lg text-slate-600 transition">🎹 習い事</button>
+      </div>
+
+      <!-- 習い事タブ選択時（または常時アクセス可能）の兄妹サブフィルタ -->
+      <div id="childSubFilterBar" class="hidden mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-1 text-[11px] font-bold">
+        <span class="text-slate-400 shrink-0 mr-1">対象:</span>
+        <div class="grid grid-cols-3 gap-1 flex-1 bg-slate-100 p-0.5 rounded-lg">
+          <button onclick="setChildFilter('all')" id="ctab-all" class="py-1 rounded-md bg-white text-purple-700 shadow-2xs transition">👫 全員</button>
+          <button onclick="setChildFilter('shotaro')" id="ctab-shotaro" class="py-1 rounded-md text-slate-600 transition">👦 祥太朗</button>
+          <button onclick="setChildFilter('waka')" id="ctab-waka" class="py-1 rounded-md text-slate-600 transition">👧 和花</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-3 pt-3 space-y-4">
+    <!-- カレンダーセクション -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+      <div class="flex items-center justify-between mb-2">
+        <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 font-bold text-slate-600">◀</button>
+        <h2 id="calMonthLabel" class="text-sm font-bold text-slate-800">2026年 12月</h2>
+        <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 font-bold text-slate-600">▶</button>
+      </div>
+      <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 mb-1">
+        <div class="text-rose-500">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-500">土</div>
+      </div>
+      <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center"></div>
+
+      <!-- カレンダー凡例 -->
+      <div class="mt-2 pt-1.5 border-t border-slate-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
+        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>小学校/👦祥太朗</span>
+        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>👧和花</span>
+        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>幼稚園</span>
+        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>共通習い事</span>
+        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>給食</span>
+      </div>
+
+      <!-- 選択日の詳細 -->
+      <div class="mt-2.5 pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-2">
+          <h3 id="selectedDateTitle" class="text-xs font-bold text-slate-700">選択日の予定・給食・持ち物</h3>
+          <button onclick="openAddPrintModal(selectedDateStr)" class="text-[11px] font-bold accent-text">+ この日に予定追加</button>
+        </div>
+        <div id="selectedDayContent" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- プリント＆献立検索・一覧セクション -->
+    <section class="space-y-2">
+      <div class="relative">
+        <input type="text" id="searchInput" oninput="renderSearchAndPrintList()" placeholder="🔍 給食メニュー（例: カレー）・祥太朗/和花・タイトル・持ち物を検索..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-teal-500 shadow-2xs" />
+      </div>
+
+      <!-- 検索ヒットした献立・月間予定のピンポイント表示エリア -->
+      <div id="matchedEntriesBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-900" id="matchedEntriesTitle">🍽️ 該当する献立・日程</span>
+          <span class="text-[10px] text-amber-700">タップでカレンダー移動</span>
+        </div>
+        <div id="matchedEntriesList" class="space-y-1.5"></div>
+      </div>
+
+      <div id="printList" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- 右下フローティング登録ボタン -->
+  <button onclick="openAddPrintModal()" class="fixed bottom-5 right-5 z-30 accent-bg text-white px-4 py-3.5 rounded-full shadow-lg font-bold text-sm flex items-center gap-1.5 active:scale-95 transition">
+    <span>📷</span><span>プリント登録</span>
+  </button>
+
+  <!-- モーダル：プリント登録・ライブカメラ撮影・Gemini解析 -->
+  <div id="printModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-sm">📷 プリントを撮影・AI自動解析</h3>
+        <button onclick="closePrintModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <input type="hidden" id="editPrintId" />
+
+      <!-- アプリ内ライブカメラ＆写真選択 -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+        <div class="flex gap-2">
+          <button type="button" onclick="startLiveCamera()" class="flex-1 py-2 px-3 bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+            <span>📸</span><span>カメラを起動して撮影</span>
+          </button>
+          <label class="flex-1 py-2 px-3 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
+            <span>🖼️</span><span>写真を選択</span>
+            <input type="file" accept="image/*" onchange="handleFileSelect(event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- ライブカメラ映像エリア -->
+        <div id="cameraContainer" class="hidden relative rounded-xl overflow-hidden bg-black">
+          <video id="cameraVideo" autoplay playsinline class="w-full max-h-64 object-contain"></video>
+          <div class="absolute bottom-2 inset-x-0 flex justify-center gap-3">
+            <button type="button" onclick="capturePhoto()" class="px-5 py-2 bg-rose-600 text-white rounded-full text-xs font-bold shadow-lg">● シャッターを切る</button>
+            <button type="button" onclick="stopLiveCamera()" class="px-3 py-2 bg-slate-800/80 text-white rounded-full text-xs">閉じる</button>
+          </div>
+        </div>
+
+        <!-- 撮影済みプレビュー＆AI解析ボタン -->
+        <div id="previewContainer" class="hidden space-y-2">
+          <img id="previewImg" class="w-full max-h-56 object-contain rounded-lg border border-slate-200 bg-white" />
+          <div class="flex gap-1.5">
+            <button type="button" onclick="analyzePrintImage()" id="analyzeBtn" class="flex-1 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-lg text-xs font-bold shadow-xs">
+              ✨ AI自動解析 (3.5 Flash-Lite)
+            </button>
+            <button type="button" onclick="analyzePrintImage('gemini-3.5-pro')" id="analyzeProBtn" class="hidden px-2.5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold shadow-xs shrink-0" title="複雑な表や手書きをProモデルで再解析">
+              🧠 Pro再解析
+            </button>
+            <button type="button" onclick="clearPreviewImage()" class="px-2.5 py-2 bg-slate-200 text-slate-700 rounded-lg text-xs font-bold shrink-0">削除</button>
+          </div>
+          <p id="ocrStatus" class="text-[11px] text-slate-600 text-center font-medium hidden"></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">区分</label>
+          <select id="pGroup" onchange="onPrintGroupChange()" class="w-full border border-slate-200 rounded-lg p-2 bg-white">
+            <option value="school">🏫 小学校（祥太朗）</option>
+            <option value="kinder">📛 幼稚園（和花）</option>
+            <option value="lesson">🎹 習い事</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">対象（兄妹区分）</label>
+          <select id="pChildTag" class="w-full border border-slate-200 rounded-lg p-2 bg-white font-bold">
+            <option value="shotaro">👦 祥太朗（お兄ちゃん）</option>
+            <option value="waka">👧 和花（妹）</option>
+            <option value="both">👫 2人共通・指定なし</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="text-xs">
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">種別・学校/教室名等（任意）</label>
+        <input type="text" id="pSubTag" placeholder="例: 給食献立表 / そろばん / ピアノ教室" class="w-full border border-slate-200 rounded-lg p-2" />
+      </div>
+
+      <div class="text-xs">
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">タイトル *</label>
+        <input type="text" id="pTitle" placeholder="例: 12月給食献立表 / そろばん検定のお知らせ" class="w-full border border-slate-200 rounded-lg p-2" />
+      </div>
+
+      <!-- 抽出された日付別献立・月間予定プレビュー -->
+      <div id="dailyEntriesPreviewBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-amber-900" id="dailyEntriesCountLabel">🍽️ 日付別データを抽出しました（カレンダー自動連動）</span>
+          <button type="button" onclick="clearDailyEntries()" class="text-[10px] text-rose-600 underline">解除</button>
+        </div>
+        <div id="dailyEntriesPreviewList" class="max-h-36 overflow-y-auto space-y-1 text-[11px] bg-white rounded-lg p-2 border border-amber-100"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">代表行事日（単発プリント用）</label>
+          <input type="date" id="pEventDate" class="w-full border border-slate-200 rounded-lg p-2 bg-white" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">提出期限（任意）</label>
+          <input type="date" id="pDeadline" class="w-full border border-slate-200 rounded-lg p-2 bg-white" />
+        </div>
+      </div>
+
+      <div class="text-xs">
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">持ち物・提出物（改行区切りでチェックリスト化）</label>
+        <textarea id="pTasks" rows="2" placeholder="例:&#10;お弁当・水筒&#10;参加同意書" class="w-full border border-slate-200 rounded-lg p-2"></textarea>
+      </div>
+
+      <div class="text-xs">
+        <label class="block text-[11px] font-bold text-slate-500 mb-1">解析テキスト・要点メモ</label>
+        <textarea id="pOcrText" rows="5" placeholder="AIが抽出した要点や全文文字起こし" class="w-full border border-slate-200 rounded-lg p-2 text-[11px]"></textarea>
+      </div>
+
+      <button type="button" onclick="submitPrint()" id="savePrintBtn" class="w-full accent-bg text-white py-3 rounded-xl text-xs font-bold shadow disabled:opacity-50">💾 スマホに保存する</button>
+    </div>
+  </div>
+
+  <!-- モーダル：献立表・月間スケジュール一覧表ビュー -->
+  <div id="scheduleTableModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 p-3.5 bg-amber-50/70">
+        <div>
+          <h3 class="font-bold text-sm text-slate-900" id="scheduleModalTitle">🍽️ 献立・日程一覧</h3>
+          <p class="text-[10px] text-slate-500" id="scheduleModalSub">日付タップでカレンダーのその日に移動します</p>
+        </div>
+        <button onclick="document.getElementById('scheduleTableModal').classList.add('hidden')" class="text-slate-500 hover:text-slate-800 text-lg font-bold px-2">✕</button>
+      </div>
+      <div class="p-3 bg-white border-b border-slate-100">
+        <input type="text" id="modalEntryFilter" oninput="filterModalEntries()" placeholder="🔍 この献立表の中を検索（例: カレー、魚、うどん、冬至...）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-amber-500" />
+      </div>
+      <div id="scheduleModalBody" class="p-3 overflow-y-auto space-y-2 text-xs flex-1"></div>
+    </div>
+  </div>
+
+  <!-- モーダル：定期レッスン設定（祥太朗・和花の区別＆選択式時間スロット対応） -->
+  <div id="routineModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="routineModalScrollBox" class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] overflow-y-auto p-4 space-y-3 scroll-smooth">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-sm" id="routineModalTitle">🎹 毎週の定期レッスン設定</h3>
+        <button onclick="closeRoutineModal()" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <input type="hidden" id="editRoutineId" />
+
+      <div id="routineFormBox" class="bg-purple-50/70 p-3 rounded-xl space-y-2.5 text-xs border border-purple-100 transition-all">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-purple-900" id="routineFormModeLabel">➕ 新規レッスン追加</span>
+          <button type="button" id="cancelRoutineEditBtn" onclick="resetRoutineForm()" class="hidden text-[11px] font-bold text-rose-600 bg-white px-2 py-0.5 rounded border border-rose-200">✕ 編集キャンセル</button>
+        </div>
+
+        <!-- 誰の習い事か選択（祥太朗 / 和花 / 2人共通） -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">誰の習い事？ *</label>
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <label class="cursor-pointer">
+              <input type="radio" name="rChildTag" value="shotaro" checked class="hidden peer" />
+              <span class="block py-2 rounded-lg border border-sky-200 bg-white text-sky-700 font-bold peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 transition">👦 祥太朗</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="rChildTag" value="waka" class="hidden peer" />
+              <span class="block py-2 rounded-lg border border-rose-200 bg-white text-rose-700 font-bold peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 transition">👧 和花</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="rChildTag" value="both" class="hidden peer" />
+              <span class="block py-2 rounded-lg border border-purple-200 bg-white text-purple-700 font-bold peer-checked:bg-purple-600 peer-checked:text-white peer-checked:border-purple-600 transition">👫 2人共通</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">習い事・予定名 *</label>
+          <input type="text" id="rName" placeholder="例: そろばん / スイミング / ピアノ / 英語教室" class="w-full border border-slate-200 rounded-lg p-2 bg-white" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">曜日（複数選択可） *</label>
+          <div class="grid grid-cols-7 gap-1 text-center">
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="0" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-rose-500 transition">日</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="1" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 transition">月</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="2" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 transition">火</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="3" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 transition">水</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="4" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 transition">木</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="5" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 transition">金</span>
+            </label>
+            <label class="cursor-pointer">
+              <input type="checkbox" name="rDays" value="6" class="hidden day-check" />
+              <span class="block py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-sky-500 transition">土</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[11px] font-bold text-slate-600">時間帯（複数の場合はカンマ区切りで入力）</label>
+            <button type="button" onclick="fillSorobanPreset()" class="text-[10px] font-bold text-purple-700 bg-white border border-purple-200 px-2 py-0.5 rounded-md hover:bg-purple-100">
+              🧮 そろばん3枠セット入力
+            </button>
+          </div>
+          <input type="text" id="rTime" placeholder="例: 15:30～16:20, 16:30～17:20, 17:30～18:20" class="w-full border border-slate-200 rounded-lg p-2 bg-white" />
+          <p class="text-[10px] text-slate-500 mt-1">※カンマ（,）で複数登録すると、カレンダーの日付画面でその日の時間をワンタップ切替できます。</p>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">定番の持ち物（カンマ区切り）</label>
+          <input type="text" id="rItems" placeholder="例: そろばん, テキスト, 筆記用具" class="w-full border border-slate-200 rounded-lg p-2 bg-white" />
+        </div>
+
+        <button type="button" onclick="saveRoutine()" id="saveRoutineBtn" class="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold shadow-xs">
+          + 定期レッスンを登録
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-500">登録済みの定期レッスン（✏️タップで上部の編集欄へ移動）</div>
+        <div id="routineList" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル：設定・データ管理（Gemini APIキー＆モデル選択＆バックアップ） -->
+  <div id="dataModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] overflow-y-auto p-4 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-sm">⚙️ AI設定・データ管理</h3>
+        <button onclick="document.getElementById('dataModal').classList.add('hidden')" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <!-- Gemini APIキー＆モデル設定 -->
+      <div class="bg-indigo-50/80 rounded-xl p-3 border border-indigo-200 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-indigo-950">✨ Gemini AI 解析設定（高精細2400px＋献立表自動分解）</span>
+          <span id="geminiKeyBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">未設定</span>
+        </div>
+        <p class="text-[11px] text-indigo-900 leading-relaxed">
+          API送信用に高解像度（横2400px）画像を使用し、献立表や月間予定表は1日ごとのデータに自動分解してカレンダー・検索と連動させます。
+        </p>
+
+        <div>
+          <label class="block text-[11px] font-bold text-indigo-950 mb-1">使用AIモデル</label>
+          <select id="geminiModelSelect" onchange="saveGeminiModel()" class="w-full bg-white border border-indigo-200 rounded-lg px-2.5 py-2 text-xs font-medium">
+            <option value="gemini-3.5-flash-lite">⚡ Gemini 3.5 Flash-Lite（推奨：公式最新・無料枠が大きく高速）</option>
+            <option value="gemini-3.5-flash">✨ Gemini 3.5 Flash（高精度バランス型）</option>
+            <option value="gemini-3.5-pro">🧠 Gemini 3.5 Pro（最高精度 ※非対応/上限時は自動Flash-Lite切替）</option>
+          </select>
+        </div>
+
+        <div class="flex gap-1.5">
+          <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." class="flex-1 bg-white border border-indigo-200 rounded-lg px-2.5 py-2 text-xs" />
+          <button onclick="saveGeminiApiKey()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shrink-0">保存</button>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-indigo-700">
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" class="underline font-bold">🔑 Google AI Studio で無料キーを取得 ↗</a>
+          <button onclick="clearGeminiApiKey()" class="text-rose-600 underline">キーを削除</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs space-y-2">
+        <div class="font-bold text-slate-700">📊 現在の保存状況（端末内 IndexedDB）</div>
+        <p id="dbStatsText" class="text-slate-600">読み込み中...</p>
+        <button onclick="deduplicatePrints()" class="w-full py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg font-bold text-[11px] border border-amber-300 transition">
+          🧹 重複保存されたプリントを1件にまとめる
+        </button>
+      </div>
+
+      <!-- エクスポート（クラウド移行・機種変更・家族共有用） -->
+      <div class="bg-teal-50/70 rounded-xl p-3 border border-teal-200 space-y-2 text-xs">
+        <div class="font-bold text-teal-900">📤 全データを一括書き出し（クラウド移行・バックアップ）</div>
+        <p class="text-[11px] text-teal-800 leading-relaxed">
+          登録済みのプリント写真・献立データ・予定・持ち物チェック・定期レッスンを1つのJSONファイルに書き出します（APIキーは含まれません）。
+        </p>
+        <button onclick="exportAllDataJson()" class="w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shadow-xs">
+          ⬇️ 移行用JSONファイルをダウンロード
+        </button>
+      </div>
+
+      <!-- インポート（復元） -->
+      <div class="bg-white rounded-xl p-3 border border-slate-200 space-y-2 text-xs">
+        <div class="font-bold text-slate-800">📥 バックアップファイルから復元・追加取込</div>
+        <p class="text-[11px] text-slate-500">書き出したJSONファイルを選択すると、現在のデータと統合して復元します。</p>
+        <label class="block w-full py-2.5 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold cursor-pointer border border-slate-300">
+          📂 JSONファイルを選択して読み込む
+          <input type="file" accept=".json,application/json" onchange="importAllDataJson(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 画像拡大モーダル -->
+  <div id="imgViewerModal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-3" onclick="this.classList.add('hidden')">
+    <img id="fullImgView" class="max-w-full max-h-[85vh] object-contain rounded-lg" />
+    <p class="text-white text-xs mt-3">画面タップで閉じる</p>
+  </div>
+
+  <script>
+    // ==================== IndexedDB & 設定管理 ====================
+    const DB_NAME = 'OtayoriPocketLocalDB';
+    const DB_VERSION = 1;
+    const GEMINI_KEY_STORAGE = 'otayori_gemini_api_key';
+    const GEMINI_MODEL_STORAGE = 'otayori_gemini_model_v2';
+    const ROUTINE_SLOT_STORAGE = 'otayori_routine_date_slots_v1';
+    let db = null;
+
+    let state = { prints: [], routines: [], skips: [], routineSlots: {} };
+    let currentGroup = 'all';
+    let currentChildFilter = 'all'; // 'all' | 'shotaro' | 'waka'
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
+    let selectedDateStr = toDateStr(new Date());
+
+    // 2段階画像保持：保存用軽量画像（1000px）とAI解析用高精細画像（2400px）
+    let currentCompressedImg = '';
+    let currentHighResImg = '';
+    let currentDailyEntries = [];
+    let currentDocType = 'notice';
+    let activeModalPrint = null;
+    let isSubmittingPrint = false;
+
+    let cameraStream = null;
+    const DAYS_JP = ['日', '月', '火', '水', '木', '金', '土'];
+
+    // ==================== 兄妹（祥太朗・和花）デザインヘルパー ====================
+    const CHILD_META = {
+      shotaro: {
+        label: '👦 祥太朗',
+        short: '祥太朗',
+        badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+        cardClass: 'bg-sky-50/90 border-sky-200',
+        titleClass: 'text-sky-950',
+        slotActiveClass: 'bg-sky-600 text-white border-sky-600',
+        slotIdleClass: 'bg-white text-sky-700 border-sky-200 hover:bg-sky-100',
+        timePillClass: 'bg-sky-200/80 text-sky-950',
+        dotClass: 'bg-sky-500'
+      },
+      waka: {
+        label: '👧 和花',
+        short: '和花',
+        badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
+        cardClass: 'bg-rose-50/90 border-rose-200',
+        titleClass: 'text-rose-950',
+        slotActiveClass: 'bg-rose-600 text-white border-rose-600',
+        slotIdleClass: 'bg-white text-rose-700 border-rose-200 hover:bg-rose-100',
+        timePillClass: 'bg-rose-200/80 text-rose-950',
+        dotClass: 'bg-rose-500'
+      },
+      both: {
+        label: '👫 2人共通',
+        short: '共通',
+        badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
+        cardClass: 'bg-purple-50/90 border-purple-200',
+        titleClass: 'text-purple-950',
+        slotActiveClass: 'bg-purple-600 text-white border-purple-600',
+        slotIdleClass: 'bg-white text-purple-700 border-purple-200 hover:bg-purple-100',
+        timePillClass: 'bg-purple-200/80 text-purple-950',
+        dotClass: 'bg-purple-500'
+      }
+    };
+
+    function getChildMeta(tag) {
+      return CHILD_META[tag] || CHILD_META.both;
+    }
+
+    function matchesChildFilter(itemTag) {
+      if (currentChildFilter === 'all') return true;
+      const tag = itemTag || 'both';
+      return tag === currentChildFilter || tag === 'both';
+    }
+
+    function getGeminiApiKey() {
+      return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+    }
+
+    function getGeminiModel() {
+      const saved = localStorage.getItem(GEMINI_MODEL_STORAGE);
+      if (!saved || saved.includes('2.5')) return 'gemini-3.5-flash-lite';
+      return saved;
+    }
+
+    function saveGeminiModel() {
+      const m = document.getElementById('geminiModelSelect').value;
+      localStorage.setItem(GEMINI_MODEL_STORAGE, m);
+      updateGeminiStatusUI();
+    }
+
+    function getModelShortLabel(model) {
+      if (model.includes('pro')) return '3.5 Pro';
+      if (model.includes('lite')) return '3.5 Flash-Lite';
+      return '3.5 Flash';
+    }
+
+    function updateGeminiStatusUI() {
+      const key = getGeminiApiKey();
+      const model = getGeminiModel();
+      const label = getModelShortLabel(model);
+      const sub = document.getElementById('headerSubStatus');
+      const badge = document.getElementById('geminiKeyBadge');
+      const btn = document.getElementById('analyzeBtn');
+      const proBtn = document.getElementById('analyzeProBtn');
+
+      if (key) {
+        if (sub) sub.textContent = `✨ Gemini AI (${label}) 有効`;
+        if (badge) {
+          badge.textContent = `設定済み (${label})`;
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        }
+        if (btn) btn.textContent = `✨ AI自動解析 (${label})`;
+        if (proBtn) proBtn.classList.remove('hidden');
+      } else {
+        if (sub) sub.textContent = '端末内保存（設定からGemini AI有効化可）';
+        if (badge) {
+          badge.textContent = '未設定（標準OCR動作）';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        }
+        if (btn) btn.textContent = '🔍 文字・日付を読み取り（APIキー設定でAI化）';
+        if (proBtn) proBtn.classList.add('hidden');
+      }
+    }
+
+    function saveGeminiApiKey() {
+      const val = document.getElementById('geminiApiKeyInput').value.trim();
+      if (!val) { alert('APIキーを入力してください'); return; }
+      localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      saveGeminiModel();
+      updateGeminiStatusUI();
+      alert('✅ Gemini APIキーとモデル設定をこの端末に保存しました！');
+    }
+
+    function clearGeminiApiKey() {
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      document.getElementById('geminiApiKeyInput').value = '';
+      updateGeminiStatusUI();
+      alert('APIキーを削除しました。');
+    }
+
+    function loadRoutineSlots() {
+      try {
+        return JSON.parse(localStorage.getItem(ROUTINE_SLOT_STORAGE) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveRoutineSlots() {
+      localStorage.setItem(ROUTINE_SLOT_STORAGE, JSON.stringify(state.routineSlots || {}));
+    }
+
+    function selectRoutineTimeSlot(routineId, dateStr, slotText) {
+      if (!state.routineSlots) state.routineSlots = {};
+      state.routineSlots[`${routineId}_${dateStr}`] = slotText;
+      saveRoutineSlots();
+      renderSelectedDay();
+    }
+
+    function getRoutineTimeOptions(r) {
+      if (Array.isArray(r.timeOptions) && r.timeOptions.length > 0) {
+        return r.timeOptions;
+      }
+      if (r.time && typeof r.time === 'string') {
+        return r.time.split(/[,、\n]/).map(s => s.trim()).filter(Boolean);
+      }
+      return [];
+    }
+
+    function initIndexedDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains('prints')) idb.createObjectStore('prints', { keyPath: 'id' });
+          if (!idb.objectStoreNames.contains('routines')) idb.createObjectStore('routines', { keyPath: 'id' });
+          if (!idb.objectStoreNames.contains('skips')) idb.createObjectStore('skips', { keyPath: 'id' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(storeName, item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function getRoutineDays(r) {
+      if (Array.isArray(r.daysOfWeek) && r.daysOfWeek.length > 0) {
+        return r.daysOfWeek.map(Number);
+      }
+      if (r.dayOfWeek !== undefined && r.dayOfWeek !== null && r.dayOfWeek !== '') {
+        return [Number(r.dayOfWeek)];
+      }
+      return [];
+    }
+
+    async function loadAllFromDB() {
+      state.prints = await dbGetAll('prints');
+      state.routines = await dbGetAll('routines');
+      const skipObjs = await dbGetAll('skips');
+      state.skips = skipObjs.map(s => s.id);
+      state.routineSlots = loadRoutineSlots();
+      renderAll();
+    }
+
+    window.onload = async () => {
+      updateGeminiStatusUI();
+      await initIndexedDB();
+      await loadAllFromDB();
+    };
+
+    function toDateStr(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function jumpToDate(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+      const parts = dateStr.split('-').map(Number);
+      currentYear = parts[0];
+      currentMonth = parts[1] - 1;
+      selectedDateStr = dateStr;
+      renderCalendar();
+      renderSelectedDay();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setGroupFilter(g) {
+      currentGroup = g;
+      document.body.className = 'pb-24 text-slate-800 ' + (g === 'school' ? 'theme-school' : g === 'kinder' ? 'theme-kinder' : g === 'lesson' ? 'theme-lesson' : '');
+      ['all', 'school', 'kinder', 'lesson'].forEach(key => {
+        document.getElementById('tab-' + key).className = (key === g)
+          ? 'py-1.5 rounded-lg bg-white shadow-sm font-bold accent-text transition'
+          : 'py-1.5 rounded-lg text-slate-600 transition';
+      });
+
+      const subBar = document.getElementById('childSubFilterBar');
+      if (g === 'lesson') {
+        subBar.classList.remove('hidden');
+      } else {
+        subBar.classList.add('hidden');
+        currentChildFilter = 'all';
+        updateChildTabStyles();
+      }
+      renderAll();
+    }
+
+    function setChildFilter(c) {
+      currentChildFilter = c;
+      updateChildTabStyles();
+      renderAll();
+    }
+
+    function updateChildTabStyles() {
+      const styles = {
+        all: 'py-1 rounded-md bg-white text-purple-700 shadow-2xs transition',
+        shotaro: 'py-1 rounded-md bg-sky-600 text-white shadow-2xs transition',
+        waka: 'py-1 rounded-md bg-rose-600 text-white shadow-2xs transition'
+      };
+      ['all', 'shotaro', 'waka'].forEach(k => {
+        document.getElementById('ctab-' + k).className = (k === currentChildFilter)
+          ? styles[k]
+          : 'py-1 rounded-md text-slate-600 transition';
+      });
+    }
+
+    function changeMonth(diff) {
+      currentMonth += diff;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderCalendar();
+    }
+
+    function renderAll() {
+      renderCalendar();
+      renderSelectedDay();
+      renderSearchAndPrintList();
+    }
+
+    function getFilteredPrints() {
+      return state.prints.filter(p => {
+        if (currentGroup !== 'all' && p.group !== currentGroup) return false;
+        if (currentGroup === 'lesson' && !matchesChildFilter(p.childTag)) return false;
+        return true;
+      });
+    }
+
+    function renderCalendar() {
+      document.getElementById('calMonthLabel').textContent = `${currentYear}年 ${currentMonth + 1}月`;
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const lastDate = new Date(currentYear, currentMonth + 1, 0).getDate();
+      for (let i = 0; i < firstDay; i++) grid.innerHTML += '<div></div>';
+
+      const visiblePrints = getFilteredPrints();
+
+      for (let d = 1; d <= lastDate; d++) {
+        const dateObj = new Date(currentYear, currentMonth, d);
+        const dateStr = toDateStr(dateObj);
+        const dow = dateObj.getDay();
+        const isSelected = dateStr === selectedDateStr;
+
+        const dayPrints = visiblePrints.filter(p => p.eventDate === dateStr || p.deadline === dateStr);
+        const dayMenus = visiblePrints.filter(p => p.docType === 'menu' && Array.isArray(p.dailyEntries) && p.dailyEntries.some(e => e.date === dateStr));
+        const daySchedules = visiblePrints.filter(p => p.docType !== 'menu' && Array.isArray(p.dailyEntries) && p.dailyEntries.some(e => e.date === dateStr));
+
+        const dayRoutines = (currentGroup === 'all' || currentGroup === 'lesson')
+          ? state.routines.filter(r => getRoutineDays(r).includes(dow) && !state.skips.includes(r.id + '_' + dateStr) && matchesChildFilter(r.childTag))
+          : [];
+
+        let dots = '';
+        const hasBlue = dayPrints.some(p => p.group === 'school' || p.childTag === 'shotaro')
+          || daySchedules.some(p => p.group === 'school')
+          || dayRoutines.some(r => r.childTag === 'shotaro');
+        const hasPink = dayPrints.some(p => p.childTag === 'waka')
+          || dayRoutines.some(r => r.childTag === 'waka');
+        const hasOrange = dayPrints.some(p => p.group === 'kinder') || daySchedules.some(p => p.group === 'kinder');
+        const hasPurple = dayPrints.some(p => p.group === 'lesson' && (!p.childTag || p.childTag === 'both'))
+          || dayRoutines.some(r => !r.childTag || r.childTag === 'both');
+
+        if (hasBlue) dots += '<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>';
+        if (hasPink) dots += '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>';
+        if (hasOrange) dots += '<span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>';
+        if (hasPurple) dots += '<span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>';
+        if (dayMenus.length > 0) dots += '<span class="w-1.5 h-1.5 rounded-full bg-amber-500" title="給食"></span>';
+
+        const cell = document.createElement('button');
+        cell.onclick = () => { selectedDateStr = dateStr; renderCalendar(); renderSelectedDay(); };
+        cell.className = `py-1.5 rounded-xl flex flex-col items-center justify-center border transition ${isSelected ? 'accent-border accent-soft font-bold' : 'border-transparent hover:bg-slate-50'}`;
+        cell.innerHTML = `<span class="text-xs ${dow === 0 ? 'text-rose-500' : dow === 6 ? 'text-sky-500' : ''}">${d}</span><div class="flex gap-0.5 h-2 mt-0.5">${dots}</div>`;
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderSelectedDay() {
+      const dObj = new Date(selectedDateStr + 'T00:00:00');
+      document.getElementById('selectedDateTitle').textContent = `${dObj.getMonth() + 1}月${dObj.getDate()}日(${DAYS_JP[dObj.getDay()]}) の予定・給食・持ち物`;
+      const container = document.getElementById('selectedDayContent');
+      container.innerHTML = '';
+
+      const dow = dObj.getDay();
+      const visiblePrints = getFilteredPrints();
+
+      // 1. 定期レッスン（祥太朗 → 和花 → 2人共通の順に並べて見やすく表示）
+      const sortOrder = { shotaro: 1, waka: 2, both: 3 };
+      const activeRoutines = (currentGroup === 'all' || currentGroup === 'lesson')
+        ? state.routines
+            .filter(r => getRoutineDays(r).includes(dow) && !state.skips.includes(r.id + '_' + selectedDateStr) && matchesChildFilter(r.childTag))
+            .sort((a, b) => (sortOrder[a.childTag] || 3) - (sortOrder[b.childTag] || 3))
+        : [];
+      const skippedRoutines = (currentGroup === 'all' || currentGroup === 'lesson')
+        ? state.routines.filter(r => getRoutineDays(r).includes(dow) && state.skips.includes(r.id + '_' + selectedDateStr) && matchesChildFilter(r.childTag))
+        : [];
+
+      // 2. この日の給食献立
+      const dayMenuCards = [];
+      visiblePrints.filter(p => p.docType === 'menu' && Array.isArray(p.dailyEntries)).forEach(p => {
+        p.dailyEntries.filter(e => e.date === selectedDateStr).forEach(entry => {
+          dayMenuCards.push({ print: p, entry });
+        });
+      });
+
+      // 3. 月間予定表から抽出されたこの日の予定
+      const dayScheduleCards = [];
+      visiblePrints.filter(p => p.docType !== 'menu' && Array.isArray(p.dailyEntries)).forEach(p => {
+        p.dailyEntries.filter(e => e.date === selectedDateStr).forEach(entry => {
+          dayScheduleCards.push({ print: p, entry });
+        });
+      });
+
+      // 4. 単発プリントの行事日・提出期限
+      const dayPrints = visiblePrints.filter(p => p.eventDate === selectedDateStr || p.deadline === selectedDateStr);
+
+      if (activeRoutines.length === 0 && dayMenuCards.length === 0 && dayScheduleCards.length === 0 && dayPrints.length === 0 && skippedRoutines.length === 0) {
+        container.innerHTML = '<p class="text-slate-400 text-[11px] py-2">この日の予定・給食データはありません</p>';
+        return;
+      }
+
+      // 給食カード
+      dayMenuCards.forEach(({ print, entry }) => {
+        container.innerHTML += `
+          <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white">🍽️ 今日の給食 ${entry.note ? `（${esc(entry.note)}）` : ''}</span>
+              <button onclick="openScheduleTableModal('${print.id}')" class="text-[11px] font-bold text-amber-800 underline">📋 今月の献立表を見る</button>
+            </div>
+            <div class="font-bold text-slate-900 text-xs leading-relaxed">${esc(entry.content)}</div>
+            ${entry.subInfo ? `<div class="text-[10px] text-slate-600">栄養・食材メモ: ${esc(entry.subInfo)}</div>` : ''}
+          </div>`;
+      });
+
+      // 月間予定表からの日程カード
+      dayScheduleCards.forEach(({ print, entry }) => {
+        const badge = print.group === 'school' ? '🏫 小学校' : print.group === 'kinder' ? '📛 幼稚園' : '🎹 習い事';
+        container.innerHTML += `
+          <div class="p-2.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-800">${badge} ${esc(print.title)}</span>
+              <button onclick="openScheduleTableModal('${print.id}')" class="text-[11px] font-bold text-sky-700 underline">📅 月間予定一覧</button>
+            </div>
+            <div class="font-bold text-slate-800">${esc(entry.content)}</div>
+            ${entry.subInfo ? `<div class="text-[10px] text-slate-600">${esc(entry.subInfo)}</div>` : ''}
+          </div>`;
+      });
+
+      // 定期レッスン（祥太朗・和花の色分け＋複数時間帯スロット切替対応）
+      activeRoutines.forEach(r => {
+        const cm = getChildMeta(r.childTag);
+        const timeOpts = getRoutineTimeOptions(r);
+        const savedSlot = (state.routineSlots || {})[`${r.id}_${selectedDateStr}`];
+        const activeTime = (savedSlot && timeOpts.includes(savedSlot)) ? savedSlot : (timeOpts[0] || '');
+
+        let timeSelectorHtml = '';
+        if (timeOpts.length > 1) {
+          timeSelectorHtml = `
+            <div class="mt-1.5 flex flex-wrap items-center gap-1">
+              <span class="text-[10px] font-bold text-slate-600 mr-0.5">⏰ 参加時間:</span>
+              ${timeOpts.map(slot => {
+                const isSelected = slot === activeTime;
+                return `<button type="button" onclick="selectRoutineTimeSlot('${r.id}', '${selectedDateStr}', '${esc(slot)}')"
+                  class="px-2 py-0.5 rounded-md text-[10px] font-bold border transition ${isSelected ? cm.slotActiveClass + ' shadow-2xs' : cm.slotIdleClass}">
+                  ${esc(slot)}
+                </button>`;
+              }).join('')}
+            </div>`;
+        }
+
+        const itemsHtml = (r.items || []).map(it => `<label class="inline-flex items-center gap-1 mr-2 text-[11px] text-slate-600"><input type="checkbox" class="rounded"> ${esc(it)}</label>`).join('');
+        container.innerHTML += `
+          <div class="p-2.5 rounded-xl border ${cm.cardClass} flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cm.badgeClass}">${cm.label}</span>
+                <span class="font-bold ${cm.titleClass}">🎹 ${esc(r.name)}</span>
+                ${activeTime ? `<span class="px-1.5 py-0.5 rounded ${cm.timePillClass} font-bold text-[10px]">${esc(activeTime)}</span>` : ''}
+              </div>
+              ${timeSelectorHtml}
+              ${itemsHtml ? `<div class="mt-1.5">${itemsHtml}</div>` : ''}
+            </div>
+            <div class="flex flex-col gap-1 shrink-0 items-end">
+              <button onclick="toggleSkip('${r.id}', '${selectedDateStr}')" class="px-2 py-1 bg-white border border-slate-200 text-slate-700 rounded-lg text-[10px] font-bold">🚫 この日はお休み</button>
+              <button onclick="openRoutineModal('${r.id}')" class="text-[10px] text-slate-600 underline px-1">✏️ 設定編集</button>
+            </div>
+          </div>`;
+      });
+
+      // 単発プリント
+      dayPrints.forEach(p => {
+        const badge = p.group === 'school' ? '🏫 小学校' : p.group === 'kinder' ? '📛 幼稚園' : '🎹 習い事';
+        const cm = p.childTag ? getChildMeta(p.childTag) : null;
+        const childBadge = (cm && (p.group === 'lesson' || p.childTag !== 'both'))
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cm.badgeClass}">${cm.label}</span>`
+          : '';
+        const tasksHtml = (p.tasks || []).map((t, idx) => `
+          <label class="flex items-center gap-1.5 text-[11px] mt-1">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="togglePrintTask('${p.id}', ${idx})">
+            <span class="${t.done ? 'line-through text-slate-400' : ''}">${esc(t.text)}</span>
+          </label>`).join('');
+
+        container.innerHTML += `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex flex-wrap items-center gap-1">
+                ${childBadge}
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200">${badge} ${esc(p.subTag)}</span>
+              </div>
+              ${p.imageData ? `<button onclick="viewFullImage('${p.id}')" class="text-[11px] font-bold accent-text shrink-0">🖼️ プリント画像</button>` : ''}
+            </div>
+            <div class="font-bold text-slate-800">${esc(p.title)}</div>
+            ${tasksHtml}
+          </div>`;
+      });
+
+      skippedRoutines.forEach(r => {
+        const cm = getChildMeta(r.childTag);
+        container.innerHTML += `
+          <div class="p-2 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-between text-[11px]">
+            <span>💤 お休み中: ${cm.label} ${esc(r.name)}</span>
+            <button onclick="toggleSkip('${r.id}', '${selectedDateStr}')" class="px-2 py-0.5 bg-white border border-slate-300 rounded text-slate-700 font-bold">↩️ 復活</button>
+          </div>`;
+      });
+    }
+
+    // ==================== 検索＆プリント一覧レンダリング ====================
+    function renderSearchAndPrintList() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const visiblePrints = getFilteredPrints();
+
+      const matchedBox = document.getElementById('matchedEntriesBox');
+      const matchedList = document.getElementById('matchedEntriesList');
+      if (q) {
+        const hits = [];
+        visiblePrints.forEach(p => {
+          if (Array.isArray(p.dailyEntries)) {
+            p.dailyEntries.forEach(e => {
+              const hay = `${e.date} ${e.content} ${e.subInfo || ''} ${e.note || ''} ${p.title}`.toLowerCase();
+              if (hay.includes(q)) {
+                hits.push({ print: p, entry: e });
+              }
+            });
+          }
+        });
+
+        if (hits.length > 0) {
+          hits.sort((a, b) => (a.entry.date || '').localeCompare(b.entry.date || ''));
+          document.getElementById('matchedEntriesTitle').textContent = `🔍 「${document.getElementById('searchInput').value.trim()}」の該当献立・日程（${hits.length}件）`;
+          matchedList.innerHTML = hits.map(({ print, entry }) => {
+            const dObj = new Date(entry.date + 'T00:00:00');
+            const dateLabel = isNaN(dObj.getTime()) ? entry.date : `${dObj.getMonth() + 1}/${dObj.getDate()}(${DAYS_JP[dObj.getDay()]})`;
+            const icon = print.docType === 'menu' ? '🍽️' : '📅';
+            return `
+              <button onclick="jumpToDate('${entry.date}')" class="w-full text-left p-2 rounded-xl bg-white border border-amber-200 hover:bg-amber-100/60 transition flex items-start gap-2">
+                <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-white font-bold text-[11px] shrink-0">${icon} ${esc(dateLabel)}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-slate-900 text-xs">${esc(entry.content)}</div>
+                  <div class="text-[10px] text-slate-500 truncate">${esc(print.title)} ${entry.note ? `・${esc(entry.note)}` : ''}</div>
+                </div>
+              </button>`;
+          }).join('');
+          matchedBox.classList.remove('hidden');
+        } else {
+          matchedBox.classList.add('hidden');
+        }
+      } else {
+        matchedBox.classList.add('hidden');
+      }
+
+      const list = document.getElementById('printList');
+      list.innerHTML = '';
+
+      const filtered = visiblePrints
+        .filter(p => {
+          if (!q) return true;
+          const childWord = p.childTag === 'shotaro' ? '祥太朗 しょうたろう お兄ちゃん' : p.childTag === 'waka' ? '和花 わか 妹' : '';
+          return (p.title + p.subTag + childWord + p.ocrText + JSON.stringify(p.tasks) + JSON.stringify(p.dailyEntries || [])).toLowerCase().includes(q);
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="text-center text-xs text-slate-400 py-6 bg-white rounded-2xl border border-slate-200">登録されたプリントはまだありません</div>';
+        return;
+      }
+
+      filtered.forEach(p => {
+        const badge = p.group === 'school' ? '🏫 小学校' : p.group === 'kinder' ? '📛 幼稚園' : '🎹 習い事';
+        const cm = p.childTag ? getChildMeta(p.childTag) : null;
+        const childBadge = (cm && (p.group === 'lesson' || p.childTag !== 'both'))
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cm.badgeClass}">${cm.label}</span>`
+          : '';
+        const hasEntries = Array.isArray(p.dailyEntries) && p.dailyEntries.length > 0;
+        const tableBtnLabel = p.docType === 'menu' ? `🍽️ 献立表を見る (${p.dailyEntries.length}日分)` : `📅 月間予定表 (${p.dailyEntries.length}件)`;
+
+        list.innerHTML += `
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-xs flex gap-3">
+            ${p.imageData ? `<img src="${p.imageData}" onclick="viewFullImage('${p.id}')" class="w-16 h-20 object-cover rounded-xl border border-slate-200 shrink-0 cursor-pointer" />` : ''}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex flex-wrap items-center gap-1">
+                  ${childBadge}
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100">${badge} ${esc(p.subTag)}</span>
+                </div>
+                <div class="flex gap-2 text-[11px] shrink-0">
+                  <button onclick="editPrint('${p.id}')" class="text-slate-500">✏️</button>
+                  <button onclick="removePrint('${p.id}')" class="text-rose-500">🗑️</button>
+                </div>
+              </div>
+              <h4 class="font-bold text-xs mt-1 truncate">${esc(p.title)}</h4>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                ${p.eventDate ? `📅 行事: ${p.eventDate} ` : ''}
+                ${p.deadline ? `⏰ 期限: ${p.deadline}` : ''}
+              </div>
+              ${hasEntries ? `
+                <button onclick="openScheduleTableModal('${p.id}')" class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold transition">
+                  ${tableBtnLabel}
+                </button>` : ''}
+              ${p.ocrText && !hasEntries ? `<p class="text-[10px] text-slate-400 line-clamp-2 mt-1">${esc(p.ocrText)}</p>` : ''}
+            </div>
+          </div>`;
+      });
+    }
+
+    // ==================== 献立表・月間予定表モーダル ====================
+    function openScheduleTableModal(printId) {
+      const p = state.prints.find(x => x.id === printId);
+      if (!p) return;
+      activeModalPrint = p;
+      document.getElementById('scheduleModalTitle').textContent = (p.docType === 'menu' ? '🍽️ ' : '📅 ') + p.title;
+      document.getElementById('scheduleModalSub').textContent = `${p.subTag ? p.subTag + ' ／ ' : ''}全${(p.dailyEntries || []).length}件（タップでカレンダーへ移動）`;
+      document.getElementById('modalEntryFilter').value = '';
+      renderModalEntries(p.dailyEntries || []);
+      document.getElementById('scheduleTableModal').classList.remove('hidden');
+    }
+
+    function filterModalEntries() {
+      if (!activeModalPrint) return;
+      const q = document.getElementById('modalEntryFilter').value.trim().toLowerCase();
+      const entries = (activeModalPrint.dailyEntries || []).filter(e =>
+        !q || `${e.date} ${e.content} ${e.subInfo || ''} ${e.note || ''}`.toLowerCase().includes(q)
+      );
+      renderModalEntries(entries);
+    }
+
+    function renderModalEntries(entries) {
+      const body = document.getElementById('scheduleModalBody');
+      if (!entries || entries.length === 0) {
+        body.innerHTML = '<p class="text-center text-slate-400 py-6">該当する日程・メニューがありません</p>';
+        return;
+      }
+
+      body.innerHTML = entries.map(e => {
+        const dObj = new Date(e.date + 'T00:00:00');
+        const dateLabel = isNaN(dObj.getTime()) ? e.date : `${dObj.getMonth() + 1}月${dObj.getDate()}日(${DAYS_JP[dObj.getDay()]})`;
+        const isTodayOrSelected = e.date === selectedDateStr;
+        return `
+          <div onclick="document.getElementById('scheduleTableModal').classList.add('hidden'); jumpToDate('${e.date}');"
+               class="p-2.5 rounded-xl border ${isTodayOrSelected ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer transition space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-amber-800 text-xs">${esc(dateLabel)}</span>
+              ${e.note ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${esc(e.note)}</span>` : ''}
+            </div>
+            <div class="font-bold text-slate-900 text-xs leading-relaxed">${esc(e.content)}</div>
+            ${e.subInfo ? `<div class="text-[10px] text-slate-500">${esc(e.subInfo)}</div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== アプリ内ライブカメラ撮影＆2段階解像度生成 ====================
+    async function startLiveCamera() {
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1920 } },
+          audio: false
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = cameraStream;
+        document.getElementById('cameraContainer').classList.remove('hidden');
+      } catch (e) {
+        alert('カメラを起動できませんでした。ブラウザのカメラ権限を許可するか、「写真を選択」をご利用ください。');
+      }
+    }
+
+    function stopLiveCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      document.getElementById('cameraContainer').classList.add('hidden');
+    }
+
+    function resizeImage(source, width, height, maxW, quality) {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, maxW / width);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function processCapturedSource(source, width, height) {
+      currentHighResImg = resizeImage(source, width, height, 2400, 0.90);
+      currentCompressedImg = resizeImage(source, width, height, 1000, 0.72);
+      showPreview(currentCompressedImg);
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('cameraVideo');
+      processCapturedSource(video, video.videoWidth, video.videoHeight);
+      stopLiveCamera();
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          processCapturedSource(img, img.width, img.height);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showPreview(src) {
+      document.getElementById('previewImg').src = src;
+      document.getElementById('previewContainer').classList.remove('hidden');
+      updateGeminiStatusUI();
+    }
+
+    function clearPreviewImage() {
+      currentCompressedImg = '';
+      currentHighResImg = '';
+      document.getElementById('previewImg').src = '';
+      document.getElementById('previewContainer').classList.add('hidden');
+    }
+
+    function renderDailyEntriesPreview() {
+      const box = document.getElementById('dailyEntriesPreviewBox');
+      const list = document.getElementById('dailyEntriesPreviewList');
+      const label = document.getElementById('dailyEntriesCountLabel');
+      if (!currentDailyEntries || currentDailyEntries.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      label.textContent = currentDocType === 'menu'
+        ? `🍽️ 給食献立 ${currentDailyEntries.length}日分を自動抽出（カレンダー・検索に連動）`
+        : `📅 月間日程 ${currentDailyEntries.length}件を自動抽出（カレンダー・検索に連動）`;
+      list.innerHTML = currentDailyEntries.map(e => `
+        <div class="border-b border-slate-100 pb-1 last:border-b-0">
+          <span class="font-bold text-amber-800">${esc(e.date)}</span>：<span>${esc(e.content)}</span>
+          ${e.note ? `<span class="text-[10px] text-amber-700">（${esc(e.note)}）</span>` : ''}
+        </div>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function clearDailyEntries() {
+      currentDailyEntries = [];
+      currentDocType = 'notice';
+      renderDailyEntriesPreview();
+    }
+
+    // ==================== Gemini API 構造化画像解析 ====================
+    async function callGeminiVisionApi(apiKey, modelName, imageDataUrl) {
+      const base64Data = imageDataUrl.split(',')[1];
+      const mimeType = imageDataUrl.split(';')[0].replace('data:', '') || 'image/jpeg';
+      const todayStr = toDateStr(new Date());
+
+      const prompt = `あなたは日本の小学校・幼稚園・保育園・習い事のお便りプリントや給食献立表を正確に解読し、保護者のために構造化するエキスパートです。
+添付された高精細プリント画像の隅々（ヘッダー、表組み、日付ごとの献立メニュー、イベント名、注釈、枠外の記載）まで注意深く読み取り、以下のJSONスキーマに従って正確に出力してください。
+
+基準日: ${todayStr}
+※和暦（令和8年=2026年、令和9年=2027年など）や「12/15(火)」「1日(火)」のように年・月が省略されている場合は、プリントの見出し（例：令和8年度12月献立表）や基準日から正確な西暦YYYY-MM-DD形式に補完してください。
+
+{
+  "docType": "menu または schedule または notice のいずれか（給食献立表なら menu、月間行事予定表なら schedule、一般的なお知らせプリントなら notice）",
+  "rawTranscription": "プリントに書かれているタイトル・本文・表の内容・注釈を省略せず正確に日本語で文字起こししてください",
+  "group": "school または kinder または lesson のいずれか（小学校ならschool、幼稚園・保育園ならkinder、習い事・スポーツ・塾ならlesson）",
+  "subTag": "学校名、種別、学年、クラス名、習い事名など（例: 豊玉東小学校 給食献立表、スイミング、1年2組 など）",
+  "title": "プリントの簡潔で分かりやすいタイトル（25文字以内、例: 令和8年度 12月献立表）",
+  "eventDate": "単発行事の開催日（YYYY-MM-DD形式。献立表や複数日の月間予定表の場合は空文字にする）",
+  "deadline": "申込・書類・集金などの提出期限（YYYY-MM-DD形式、該当なしは空文字）",
+  "tasks": ["持ち物1", "提出物2"],
+  "dailyEntries": [
+    {
+      "date": "YYYY-MM-DD",
+      "content": "その日の給食メニュー一覧（例: 豚肉のうま煮丼・さつまいもの蜜がらめ・かぶのすまし汁・牛乳）またはその日の行事予定",
+      "note": "一斉給食『練馬大根』、冬至献立、日本の料理『秋田』、弁当持参などの特記事項（なければ空文字）",
+      "subInfo": "主要食材や栄養メモなど（任意、なければ空文字）"
+    }
+  ],
+  "summaryText": "保護者向けに重要なポイント（献立表なら特別な献立日や特徴、お便りなら日時・持ち物・提出期限）を分かりやすく箇条書きでまとめた要約"
+}
+
+※注意: 給食献立表や月間行事予定表の場合は、表に記載されている**すべての日付分**を漏れなく dailyEntries 配列に入れてください。単発のお知らせプリントの場合は dailyEntries は空配列 [] で構いません。`;
+
+      const generationConfig = {
+        response_mime_type: "application/json",
+        temperature: 0.1
+      };
+
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Data } }
+            ]
+          }],
+          generationConfig
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        const err = new Error(errData.error?.message || `HTTP ${response.status}`);
+        err.status = response.status;
+        throw err;
+      }
+
+      const result = await response.json();
+      const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      return JSON.parse(rawText);
+    }
+
+    async function analyzePrintImage(overrideModel = null) {
+      const targetImg = currentHighResImg || document.getElementById('previewImg').src;
+      if (!targetImg) return;
+      const apiKey = getGeminiApiKey();
+      const status = document.getElementById('ocrStatus');
+      const btn = document.getElementById('analyzeBtn');
+      const proBtn = document.getElementById('analyzeProBtn');
+      status.classList.remove('hidden');
+      btn.disabled = true;
+      if (proBtn) proBtn.disabled = true;
+
+      if (!apiKey) {
+        status.textContent = '⏳ 標準OCRで読み取り中（⚙️設定からGemini APIキーを登録すると高精度AI解析になります）...';
+        try {
+          const worker = await Tesseract.createWorker('jpn');
+          const ret = await worker.recognize(targetImg);
+          await worker.terminate();
+          const text = ret.data.text.trim();
+          document.getElementById('pOcrText').value = text;
+          if (!document.getElementById('pTitle').value && text) {
+            document.getElementById('pTitle').value = text.split('\n')[0].slice(0, 25);
+          }
+          status.textContent = '✅ 標準OCR読み取り完了';
+        } catch (e) {
+          status.textContent = '⚠️ 読み取りエラー: ' + e.message;
+        } finally {
+          btn.disabled = false;
+          if (proBtn) proBtn.disabled = false;
+        }
+        return;
+      }
+
+      let modelToUse = overrideModel || getGeminiModel();
+      let fallbackNotice = '';
+      status.textContent = `✨ ${getModelShortLabel(modelToUse)} で高精細解析中...`;
+
+      try {
+        let parsed;
+        try {
+          parsed = await callGeminiVisionApi(apiKey, modelToUse, targetImg);
+        } catch (firstErr) {
+          if (modelToUse !== 'gemini-3.5-flash-lite') {
+            status.textContent = '⚡ 自動的に Gemini 3.5 Flash-Lite へ切り替えて解析中...';
+            modelToUse = 'gemini-3.5-flash-lite';
+            fallbackNotice = '（※3.5 Flash-Liteで解析）';
+            parsed = await callGeminiVisionApi(apiKey, modelToUse, targetImg);
+          } else {
+            throw firstErr;
+          }
+        }
+
+        if (['school', 'kinder', 'lesson'].includes(parsed.group)) {
+          document.getElementById('pGroup').value = parsed.group;
+          onPrintGroupChange();
+        }
+        // 本文に祥太朗・和花の名前が含まれていれば自動選択
+        const fullStr = `${parsed.title || ''} ${parsed.subTag || ''} ${parsed.rawTranscription || ''}`;
+        if (fullStr.includes('祥太朗') && !fullStr.includes('和花')) {
+          document.getElementById('pChildTag').value = 'shotaro';
+        } else if (fullStr.includes('和花') && !fullStr.includes('祥太朗')) {
+          document.getElementById('pChildTag').value = 'waka';
+        }
+
+        if (parsed.subTag) document.getElementById('pSubTag').value = parsed.subTag;
+        if (parsed.title) document.getElementById('pTitle').value = parsed.title;
+        if (parsed.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.eventDate)) {
+          document.getElementById('pEventDate').value = parsed.eventDate;
+        }
+        if (parsed.deadline && /^\d{4}-\d{2}-\d{2}$/.test(parsed.deadline)) {
+          document.getElementById('pDeadline').value = parsed.deadline;
+        }
+        if (Array.isArray(parsed.tasks) && parsed.tasks.length > 0) {
+          document.getElementById('pTasks').value = parsed.tasks.join('\n');
+        }
+
+        currentDocType = ['menu', 'schedule', 'notice'].includes(parsed.docType) ? parsed.docType : 'notice';
+        currentDailyEntries = Array.isArray(parsed.dailyEntries)
+          ? parsed.dailyEntries.filter(e => e && e.date && e.content)
+          : [];
+        renderDailyEntriesPreview();
+
+        const combinedMemo = [
+          parsed.summaryText ? `【要点まとめ】\n${parsed.summaryText}` : '',
+          parsed.rawTranscription ? `【全文文字起こし】\n${parsed.rawTranscription}` : ''
+        ].filter(Boolean).join('\n\n');
+
+        if (combinedMemo) {
+          document.getElementById('pOcrText').value = combinedMemo;
+        }
+
+        status.textContent = `✅ 解析完了！${fallbackNotice} 内容を確認して保存してください`;
+      } catch (e) {
+        status.textContent = '⚠️ Gemini解析エラー: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        if (proBtn) proBtn.disabled = false;
+      }
+    }
+
+    // ==================== 保存・編集・削除 ====================
+    function onPrintGroupChange() {
+      const g = document.getElementById('pGroup').value;
+      const childSel = document.getElementById('pChildTag');
+      if (g === 'school') childSel.value = 'shotaro';
+      else if (g === 'kinder') childSel.value = 'waka';
+    }
+
+    function resetSaveButtonState() {
+      isSubmittingPrint = false;
+      const saveBtn = document.getElementById('savePrintBtn');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 スマホに保存する';
+      }
+    }
+
+    function openAddPrintModal(presetDate = '') {
+      resetSaveButtonState();
+      document.getElementById('editPrintId').value = '';
+      const defaultGroup = currentGroup === 'all' ? 'school' : currentGroup;
+      document.getElementById('pGroup').value = defaultGroup;
+      if (currentChildFilter === 'shotaro' || currentChildFilter === 'waka') {
+        document.getElementById('pChildTag').value = currentChildFilter;
+      } else {
+        onPrintGroupChange();
+      }
+      document.getElementById('pSubTag').value = '';
+      document.getElementById('pTitle').value = '';
+      document.getElementById('pEventDate').value = presetDate;
+      document.getElementById('pDeadline').value = '';
+      document.getElementById('pTasks').value = '';
+      document.getElementById('pOcrText').value = '';
+      document.getElementById('ocrStatus').classList.add('hidden');
+      currentDailyEntries = [];
+      currentDocType = 'notice';
+      renderDailyEntriesPreview();
+      clearPreviewImage();
+      document.getElementById('printModal').classList.remove('hidden');
+    }
+
+    function editPrint(id) {
+      const p = state.prints.find(x => x.id === id);
+      if (!p) return;
+      resetSaveButtonState();
+      document.getElementById('editPrintId').value = p.id;
+      document.getElementById('pGroup').value = p.group;
+      document.getElementById('pChildTag').value = p.childTag || (p.group === 'school' ? 'shotaro' : p.group === 'kinder' ? 'waka' : 'both');
+      document.getElementById('pSubTag').value = p.subTag || '';
+      document.getElementById('pTitle').value = p.title;
+      document.getElementById('pEventDate').value = p.eventDate || '';
+      document.getElementById('pDeadline').value = p.deadline || '';
+      document.getElementById('pTasks').value = (p.tasks || []).map(t => t.text).join('\n');
+      document.getElementById('pOcrText').value = p.ocrText || '';
+      document.getElementById('ocrStatus').classList.add('hidden');
+      currentDocType = p.docType || 'notice';
+      currentDailyEntries = Array.isArray(p.dailyEntries) ? [...p.dailyEntries] : [];
+      renderDailyEntriesPreview();
+      currentCompressedImg = p.imageData || '';
+      currentHighResImg = p.imageData || '';
+      if (currentCompressedImg) showPreview(currentCompressedImg);
+      else clearPreviewImage();
+      document.getElementById('printModal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      stopLiveCamera();
+      document.getElementById('printModal').classList.add('hidden');
+      resetSaveButtonState();
+    }
+
+    async function submitPrint() {
+      if (isSubmittingPrint) return;
+      const title = document.getElementById('pTitle').value.trim();
+      if (!title) { alert('タイトルを入力してください'); return; }
+
+      isSubmittingPrint = true;
+      const saveBtn = document.getElementById('savePrintBtn');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ 保存中...';
+      }
+
+      const id = document.getElementById('editPrintId').value || ('p_' + Date.now());
+      const existing = state.prints.find(x => x.id === id);
+      const tasks = document.getElementById('pTasks').value.split('\n').map(s => s.trim()).filter(Boolean).map(text => ({ text, done: false }));
+
+      const item = {
+        id,
+        docType: currentDocType,
+        dailyEntries: [...currentDailyEntries],
+        group: document.getElementById('pGroup').value,
+        childTag: document.getElementById('pChildTag').value,
+        subTag: document.getElementById('pSubTag').value.trim(),
+        title,
+        eventDate: document.getElementById('pEventDate').value,
+        deadline: document.getElementById('pDeadline').value,
+        tasks,
+        ocrText: document.getElementById('pOcrText').value,
+        imageData: currentCompressedImg,
+        createdAt: existing ? existing.createdAt : new Date().toISOString()
+      };
+
+      closePrintModal();
+
+      try {
+        await dbPut('prints', item);
+        await loadAllFromDB();
+      } catch (e) {
+        alert('⚠️ 保存時にエラーが発生しました: ' + e.message);
+      } finally {
+        resetSaveButtonState();
+      }
+    }
+
+    async function togglePrintTask(printId, idx) {
+      const p = state.prints.find(x => x.id === printId);
+      if (!p) return;
+      p.tasks[idx].done = !p.tasks[idx].done;
+      await dbPut('prints', p);
+      renderSelectedDay();
+    }
+
+    async function removePrint(id) {
+      if (!confirm('このプリントを削除しますか？')) return;
+      await dbDelete('prints', id);
+      await loadAllFromDB();
+    }
+
+    async function deduplicatePrints() {
+      const seen = new Set();
+      const sorted = [...state.prints].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      const toDelete = [];
+
+      for (const p of sorted) {
+        const key = `${p.group}_${p.title}_${p.eventDate}_${(p.dailyEntries || []).length}`;
+        if (seen.has(key)) {
+          toDelete.push(p.id);
+        } else {
+          seen.add(key);
+        }
+      }
+
+      if (toDelete.length === 0) {
+        alert('重複しているプリントはありませんでした。');
+        return;
+      }
+
+      if (!confirm(`同じタイトル・内容の重複データ ${toDelete.length}件 を削除して1件にまとめますか？`)) return;
+      for (const id of toDelete) {
+        await dbDelete('prints', id);
+      }
+      await loadAllFromDB();
+      openDataModal();
+      alert(`✅ 重複していた ${toDelete.length}件 を整理しました！`);
+    }
+
+    // ==================== 定期レッスン（祥太朗・和花区別＆時間スロット対応）＆お休み ====================
+    function openRoutineModal(editId = '') {
+      resetRoutineForm();
+      renderRoutineList();
+      document.getElementById('routineModal').classList.remove('hidden');
+      const scrollBox = document.getElementById('routineModalScrollBox');
+      if (scrollBox) scrollBox.scrollTop = 0;
+      if (editId) {
+        editRoutine(editId);
+      }
+    }
+
+    function closeRoutineModal() {
+      resetRoutineForm();
+      document.getElementById('routineModal').classList.add('hidden');
+    }
+
+    function fillSorobanPreset() {
+      if (!document.getElementById('rName').value.trim()) {
+        document.getElementById('rName').value = 'そろばん';
+      }
+      document.getElementById('rTime').value = '15:30～16:20, 16:30～17:20, 17:30～18:20';
+    }
+
+    function resetRoutineForm() {
+      document.getElementById('editRoutineId').value = '';
+      document.getElementById('rName').value = '';
+      document.getElementById('rTime').value = '';
+      document.getElementById('rItems').value = '';
+      const defaultChild = (currentChildFilter === 'waka') ? 'waka' : 'shotaro';
+      document.querySelectorAll('input[name="rChildTag"]').forEach(el => {
+        el.checked = (el.value === defaultChild);
+      });
+      document.querySelectorAll('input[name="rDays"]').forEach(el => { el.checked = false; });
+      document.getElementById('routineFormModeLabel').textContent = '➕ 新規レッスン追加';
+      document.getElementById('cancelRoutineEditBtn').classList.add('hidden');
+      document.getElementById('saveRoutineBtn').textContent = '+ 定期レッスンを登録';
+      const formBox = document.getElementById('routineFormBox');
+      if (formBox) {
+        formBox.className = 'bg-purple-50/70 p-3 rounded-xl space-y-2.5 text-xs border border-purple-100 transition-all';
+      }
+    }
+
+    function editRoutine(id) {
+      const r = state.routines.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('editRoutineId').value = r.id;
+      document.getElementById('rName').value = r.name || '';
+      const opts = getRoutineTimeOptions(r);
+      document.getElementById('rTime').value = opts.join(', ');
+      document.getElementById('rItems').value = (r.items || []).join(', ');
+
+      const tag = r.childTag || 'both';
+      document.querySelectorAll('input[name="rChildTag"]').forEach(el => {
+        el.checked = (el.value === tag);
+      });
+
+      const days = getRoutineDays(r);
+      document.querySelectorAll('input[name="rDays"]').forEach(el => {
+        el.checked = days.includes(Number(el.value));
+      });
+
+      const cm = getChildMeta(tag);
+      document.getElementById('routineFormModeLabel').textContent = `✏️ ${cm.label}「${r.name}」を編集中`;
+      document.getElementById('cancelRoutineEditBtn').classList.remove('hidden');
+      document.getElementById('saveRoutineBtn').textContent = '💾 変更内容を保存する';
+
+      const formBox = document.getElementById('routineFormBox');
+      if (formBox) {
+        formBox.className = 'bg-purple-100/80 p-3 rounded-xl space-y-2.5 text-xs border-2 border-purple-400 ring-2 ring-purple-200 transition-all';
+      }
+
+      const scrollBox = document.getElementById('routineModalScrollBox');
+      if (scrollBox) {
+        scrollBox.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      setTimeout(() => {
+        const nameInput = document.getElementById('rName');
+        if (nameInput) nameInput.focus();
+      }, 150);
+    }
+
+    function renderRoutineList() {
+      const el = document.getElementById('routineList');
+      const sortOrder = { shotaro: 1, waka: 2, both: 3 };
+      const sortedRoutines = [...state.routines].sort((a, b) => (sortOrder[a.childTag] || 3) - (sortOrder[b.childTag] || 3));
+
+      el.innerHTML = sortedRoutines.map(r => {
+        const cm = getChildMeta(r.childTag);
+        const days = getRoutineDays(r).sort((a, b) => a - b);
+        const daysLabel = days.map(d => DAYS_JP[d]).join('・') || '未設定';
+        const opts = getRoutineTimeOptions(r);
+        const timeText = opts.length > 1 ? `選択式（${opts.join(' / ')}）` : (opts[0] || '');
+        return `
+          <div class="p-2.5 rounded-xl border ${cm.cardClass} flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cm.badgeClass}">${cm.label}</span>
+                <span class="font-bold text-slate-900">🎹 ${esc(r.name)}</span>
+                <span class="font-normal text-[11px] text-slate-600">（毎週 ${daysLabel}曜）</span>
+              </div>
+              ${timeText ? `<div class="text-[11px] text-slate-700 font-medium mt-0.5">⏰ ${esc(timeText)}</div>` : ''}
+              <div class="text-[11px] text-slate-500 mt-0.5">持ち物: ${(r.items || []).join(', ') || 'なし'}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="editRoutine('${r.id}')" class="px-2 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-bold text-[11px]">✏️ 編集</button>
+              <button onclick="removeRoutine('${r.id}')" class="px-2 py-1 bg-white hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg font-bold text-[11px]">削除</button>
+            </div>
+          </div>`;
+      }).join('') || '<p class="text-slate-400 text-center py-3">定期レッスンはまだ登録されていません</p>';
+    }
+
+    async function saveRoutine() {
+      const name = document.getElementById('rName').value.trim();
+      if (!name) { alert('習い事名を入力してください'); return; }
+      const checkedDays = Array.from(document.querySelectorAll('input[name="rDays"]:checked')).map(el => Number(el.value));
+      if (checkedDays.length === 0) { alert('曜日を1つ以上選択してください'); return; }
+
+      const childTagEl = document.querySelector('input[name="rChildTag"]:checked');
+      const childTag = childTagEl ? childTagEl.value : 'both';
+
+      const rawTime = document.getElementById('rTime').value.trim();
+      const timeOptions = rawTime.split(/[,、\n]/).map(s => s.trim()).filter(Boolean);
+      const editId = document.getElementById('editRoutineId').value;
+
+      const item = {
+        id: editId || ('r_' + Date.now()),
+        group: 'lesson',
+        childTag,
+        name,
+        daysOfWeek: checkedDays,
+        dayOfWeek: checkedDays[0],
+        time: timeOptions.join(', '),
+        timeOptions,
+        items: document.getElementById('rItems').value.split(/[,、]/).map(s => s.trim()).filter(Boolean)
+      };
+
+      await dbPut('routines', item);
+      resetRoutineForm();
+      await loadAllFromDB();
+      renderRoutineList();
+    }
+
+    async function removeRoutine(id) {
+      if (!confirm('この定期レッスンを削除しますか？')) return;
+      await dbDelete('routines', id);
+      if (document.getElementById('editRoutineId').value === id) {
+        resetRoutineForm();
+      }
+      await loadAllFromDB();
+      renderRoutineList();
+    }
+
+    async function toggleSkip(routineId, dateStr) {
+      const skipKey = routineId + '_' + dateStr;
+      if (state.skips.includes(skipKey)) {
+        await dbDelete('skips', skipKey);
+      } else {
+        await dbPut('skips', { id: skipKey, routineId, dateStr });
+      }
+      await loadAllFromDB();
+    }
+
+    // ==================== クラウド移行用 JSONエクスポート＆復元 ====================
+    function openDataModal() {
+      const totalBytes = JSON.stringify(state).length;
+      const mb = (totalBytes / (1024 * 1024)).toFixed(2);
+      document.getElementById('dbStatsText').textContent =
+        `プリント ${state.prints.length}件 ／ 定期レッスン ${state.routines.length}件 ／ お休み設定 ${state.skips.length}件（合計サイズ: 約 ${mb} MB）`;
+      document.getElementById('geminiApiKeyInput').value = getGeminiApiKey();
+      document.getElementById('geminiModelSelect').value = getGeminiModel();
+      updateGeminiStatusUI();
+      document.getElementById('dataModal').classList.remove('hidden');
+    }
+
+    function exportAllDataJson() {
+      const exportPayload = {
+        schemaVersion: 3,
+        exportedAt: new Date().toISOString(),
+        prints: state.prints,
+        routines: state.routines,
+        skips: state.skips,
+        routineSlots: state.routineSlots || {}
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `otayori_pocket_backup_${toDateStr(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importAllDataJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.prints)) {
+            for (const p of parsed.prints) {
+              if (!p.id) p.id = 'p_' + Date.now() + Math.random().toString(36).slice(2, 6);
+              await dbPut('prints', p);
+            }
+          }
+          if (Array.isArray(parsed.routines)) {
+            for (const r of parsed.routines) {
+              if (!r.id) r.id = 'r_' + Date.now() + Math.random().toString(36).slice(2, 6);
+              if (!r.childTag) r.childTag = 'both';
+              await dbPut('routines', r);
+            }
+          }
+          if (Array.isArray(parsed.skips)) {
+            for (const s of parsed.skips) {
+              const id = typeof s === 'string' ? s : s.id;
+              const parts = id.split('_');
+              await dbPut('skips', { id, routineId: parts[0] || '', dateStr: parts[1] || '' });
+            }
+          }
+          if (parsed.routineSlots && typeof parsed.routineSlots === 'object') {
+            state.routineSlots = { ...loadRoutineSlots(), ...parsed.routineSlots };
+            saveRoutineSlots();
+          }
+          await loadAllFromDB();
+          openDataModal();
+          alert('✅ データの復元・取り込みが完了しました！');
+        } catch (err) {
+          alert('⚠️ ファイルの読み込みに失敗しました: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function viewFullImage(printId) {
+      const p = state.prints.find(x => x.id === printId);
+      if (!p || !p.imageData) return;
+      document.getElementById('fullImgView').src = p.imageData;
+      document.getElementById('imgViewerModal').classList.remove('hidden');
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+  </script>
+</body>
+</html>
